@@ -35,7 +35,11 @@ jobs:
           $rar = Get-ChildItem "$env:RUNNER_TEMP\Original" -Filter *.rar | Select-Object -First 1
           if (-not $rar) { throw "No RAR archive found in release $env:RELEASE_TAG" }
           & 7z x -y "-o$env:RUNNER_TEMP\Original\Extracted" $rar.FullName
-          Get-ChildItem "$env:RUNNER_TEMP\Original\Extracted" -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path "$env:RUNNER_TEMP\Original\Extracted").Path.Length + 1) + "`t" + $_.Length } | Set-Content "$env:GITHUB_WORKSPACE\original-inventory.txt"
+          $base = (Resolve-Path "$env:RUNNER_TEMP\Original\Extracted").Path
+          Get-ChildItem $base -Recurse -File | ForEach-Object { $_.FullName.Substring($base.Length + 1) + "`t" + $_.Length } | Set-Content "$env:GITHUB_WORKSPACE\original-inventory.txt"
+          $details = @()
+          Get-ChildItem $base -Recurse -File | Where-Object { $_.Name -eq "fxmanifest.lua" -or $_.Extension -eq ".meta" -or $_.Extension -eq ".rel" } | ForEach-Object { $details += "===== $($_.FullName.Substring($base.Length + 1)) ====="; $details += (Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue) }
+          $details -join "`n" | Set-Content "$env:GITHUB_WORKSPACE\original-metadata.txt"
 
       - name: Download NeoGen terminal build
         shell: pwsh
@@ -76,5 +80,6 @@ jobs:
             neogen-inventory.txt
             neogen-probe.txt
             original-inventory.txt
+            original-metadata.txt
           if-no-files-found: warn
           retention-days: 7
