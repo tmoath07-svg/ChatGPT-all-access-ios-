@@ -3,8 +3,12 @@ name: NOTHING File Converter
 on:
   workflow_dispatch:
     inputs:
-      filename:
-        description: "Exact file name uploaded to NOTHINGconverter/input (example: car.yft)"
+      release_tag:
+        description: "Release tag containing the uploaded file (example: v1.0)"
+        required: true
+        type: string
+      asset_name:
+        description: "Exact release asset filename, including extension (example: car.yft)"
         required: true
         type: string
 
@@ -13,7 +17,7 @@ permissions:
 
 jobs:
   convert:
-    name: Convert one uploaded file
+    name: Download release asset and convert
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,12 +29,29 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Check input size and run converter
+      - name: Download selected Release asset
         env:
-          NOTHING_INPUT: ${{ inputs.filename }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ASSET_NAME: ${{ inputs.asset_name }}
         run: |
-          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['NOTHING_INPUT']; assert p.is_file(), f'Input not found: {p}'; assert p.stat().st_size <= 25000000, 'File exceeds 25 MB GitHub web-upload limit used by this workflow'; print(f'Input size: {p.stat().st_size} bytes')"
-          python NOTHINGconverter/run_github_conversion.py
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          for key in ("RELEASE_TAG", "ASSET_NAME"):
+              value = os.environ[key].strip()
+              if not value or Path(value).name != value or "/" in value or "\\" in value:
+                  raise SystemExit(f"Invalid {key}: provide a tag/name only, without a path.")
+          PY
+          mkdir -p NOTHINGconverter/input
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir NOTHINGconverter/input
+          test -f "NOTHINGconverter/input/$ASSET_NAME"
+          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['ASSET_NAME']; assert p.stat().st_size <= 25000000, 'File exceeds 25 MB workflow limit'; print(f'Input size: {p.stat().st_size} bytes')"
+
+      - name: Run NOTHING conversion
+        env:
+          NOTHING_INPUT: ${{ inputs.asset_name }}
+        run: python NOTHINGconverter/run_github_conversion.py
 
       - name: Upload converted output
         if: success()
@@ -39,14 +60,4 @@ jobs:
           name: nothing-converted-output
           path: NOTHINGconverter/output/
           if-no-files-found: error
-          retention-days: 7
-
-      - name: Upload conversion log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: nothing-conversion-diagnostics
-          path: |
-            NOTHINGconverter/output/
-          if-no-files-found: ignore
           retention-days: 7
