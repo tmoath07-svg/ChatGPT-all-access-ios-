@@ -1,17 +1,18 @@
-# NOTHING GitHub conversion runner
+# NOTHING Release-based conversion
 
-## Upload and run from iPad
+## Upload files using GitHub Releases (iPad-friendly)
 
-1. Upload one supported input file into this folder: `NOTHINGconverter/input/`.
-2. Open the repository's **Actions** tab.
-3. Select **NOTHING File Converter**.
-4. Tap **Run workflow**.
-5. Enter the exact file name, including its extension, then start the workflow.
-6. When the run finishes, open its **Artifacts** section and download `nothing-converted-output`.
+1. Open the repository's **Releases** page.
+2. Create a release (or edit an existing draft/release).
+3. Attach the input file under **Attach binaries** and publish/save the release.
+4. Copy the release tag, for example `v1.0`.
+5. Open **Actions → NOTHING File Converter → Run workflow**.
+6. Enter the exact release tag and exact asset filename, including extension.
+7. Start the workflow. When it succeeds, download the `nothing-converted-output` artifact from that run.
 
-## Current limitations
+## Limits and behavior
 
-- GitHub's browser upload flow is limited to 25 MB per file for this setup.
-- `.dds -> .otd` is deliberately disabled because it executes the bundled Windows `ragebuilder.exe`; this hosted Linux workflow does not run it.
-- This workflow calls the current NOTHING Python engine. Some formats are pass-through copies with a changed extension, and RSC7 files receive the byte patch implemented by the current code. A successful Actions run is not proof that the output is a complete PS4 conversion or works in-game.
-- Do not upload game files or mods you do not have permission to share. Uploaded inputs committed to the repository remain in its history until separately removed.
+- This workflow downloads an asset from the selected GitHub Release. It does not commit the input file into the repository.
+- The workflow currently limits the selected input to 25 MB.
+- `.dds -> .otd` is disabled because the existing builder invokes a Windows executable (`ragebuilder.exe`) and this runner uses Ubuntu.
+- The workflow runs the existing Python conversion logic. Some formats are pass-through copies with a changed extension, while RSC7 files receive the byte patch implemented by that code. A successful run does not prove full PS4 conversion or in-game compatibility.
