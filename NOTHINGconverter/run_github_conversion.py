@@ -47,16 +47,39 @@ if archive.suffix.lower() == ".zip":
             with zf.open(info) as src, dest.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
 else:
+    # 7-Zip handles a wider range of RAR variants than the previous unar-only path.
+    # Keep unar as a fallback for archives that 7-Zip cannot read.
+    extractors = []
+    seven_zip = shutil.which("7zz") or shutil.which("7z")
+    if seven_zip:
+        extractors.append(("7-Zip", [seven_zip, "x", "-y", "-bd", f"-o{WORK_DIR}", str(archive)]))
     unar = shutil.which("unar")
-    if not unar:
-        raise SystemExit("ERROR: RAR extractor 'unar' is not installed.")
-    result = subprocess.run(
-        [unar, "-q", "-f", "-o", str(WORK_DIR), str(archive)],
-        text=True,
-        capture_output=True,
-    )
-    if result.returncode != 0:
-        raise SystemExit("ERROR: RAR extraction failed. The archive may be damaged, unsupported, or password-protected.\n" + result.stderr[-4000:])
+    if unar:
+        extractors.append(("unar", [unar, "-q", "-f", "-o", str(WORK_DIR), str(archive)]))
+    if not extractors:
+        raise SystemExit("ERROR: no RAR extractor is installed (7zz/7z or unar).")
+
+    extraction_errors = []
+    extracted = False
+    for label, command in extractors:
+        # Remove partial files from a failed extractor before trying the fallback.
+        for child in WORK_DIR.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+        result = subprocess.run(command, text=True, capture_output=True)
+        if result.returncode == 0:
+            print(f"RAR extraction succeeded with {label}.")
+            extracted = True
+            break
+        detail = (result.stderr or result.stdout or "No extractor diagnostics.").strip()
+        extraction_errors.append(f"{label} (exit {result.returncode}): {detail[-2500:]}")
+        print(f"WARNING: {label} could not extract the archive; trying fallback if available.")
+
+    if not extracted:
+        raise SystemExit("ERROR: all available RAR extractors failed. The archive may be damaged, unsupported, or password-protected.\n" + "\n".join(extraction_errors))
+
     total_size = 0
     for p in WORK_DIR.rglob("*"):
         if p.is_symlink():
