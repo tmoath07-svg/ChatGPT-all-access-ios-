@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Batch-convert supported files from one ZIP Release asset."""
+"""Batch-convert supported files from one ZIP or RAR Release asset."""
 import os
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -15,41 +16,66 @@ sys.path.insert(0, str(ROOT))
 import nothingconverter as engine  # noqa: E402
 
 name = os.environ.get("NOTHING_INPUT", "").strip()
-if not name or Path(name).name != name or Path(name).suffix.lower() != ".zip":
-    raise SystemExit("ERROR: Release asset must be one ZIP file.")
+if not name or Path(name).name != name or Path(name).suffix.lower() not in (".zip", ".rar"):
+    raise SystemExit("ERROR: Release asset must be one ZIP or RAR archive.")
 
 archive = INPUT_DIR / name
 if not archive.is_file():
-    raise SystemExit(f"ERROR: ZIP asset not found: {archive}")
+    raise SystemExit(f"ERROR: archive not found: {archive}")
 
 for folder in (WORK_DIR, OUTPUT_DIR):
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
 
-# Extract safely and limit total uncompressed size to reduce ZIP-slip / ZIP-bomb risk.
-total_size = 0
-with zipfile.ZipFile(archive) as zf:
-    for info in zf.infolist():
-        if info.is_dir():
-            continue
-        rel = PurePosixPath(info.filename)
-        if rel.is_absolute() or ".." in rel.parts or not rel.parts:
-            raise SystemExit(f"ERROR: unsafe path inside ZIP: {info.filename}")
-        total_size += info.file_size
-        if total_size > 1024 * 1024 * 1024:
-            raise SystemExit("ERROR: ZIP expands beyond the 1 GiB safety limit.")
-        dest = WORK_DIR.joinpath(*rel.parts)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        with zf.open(info) as src, dest.open("wb") as dst:
-            shutil.copyfileobj(src, dst)
+MAX_EXPANDED = 1024 * 1024 * 1024
+
+if archive.suffix.lower() == ".zip":
+    total_size = 0
+    with zipfile.ZipFile(archive) as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            rel = PurePosixPath(info.filename)
+            if rel.is_absolute() or ".." in rel.parts or not rel.parts:
+                raise SystemExit(f"ERROR: unsafe path inside ZIP: {info.filename}")
+            total_size += info.file_size
+            if total_size > MAX_EXPANDED:
+                raise SystemExit("ERROR: archive expands beyond the 1 GiB safety limit.")
+            dest = WORK_DIR.joinpath(*rel.parts)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info) as src, dest.open("wb") as dst:
+                shutil.copyfileobj(src, dst)
+else:
+    unar = shutil.which("unar")
+    if not unar:
+        raise SystemExit("ERROR: RAR extractor 'unar' is not installed.")
+    result = subprocess.run(
+        [unar, "-q", "-f", "-o", str(WORK_DIR), str(archive)],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        raise SystemExit("ERROR: RAR extraction failed. The archive may be damaged, unsupported, or password-protected.\n" + result.stderr[-4000:])
+    total_size = 0
+    for p in WORK_DIR.rglob("*"):
+        if p.is_symlink():
+            raise SystemExit(f"ERROR: symlinks are not allowed inside archives: {p}")
+        if p.is_file():
+            try:
+                p.resolve().relative_to(WORK_DIR.resolve())
+            except ValueError:
+                raise SystemExit(f"ERROR: unsafe extracted path: {p}")
+            total_size += p.stat().st_size
+            if total_size > MAX_EXPANDED:
+                raise SystemExit("ERROR: archive expands beyond the 1 GiB safety limit.")
 
 supported = set(engine.FILE_TYPES)
 files = sorted(p for p in WORK_DIR.rglob("*") if p.is_file() and p.suffix.lower() in supported)
 if not files:
-    raise SystemExit("ERROR: ZIP contains no supported NOTHING file types.")
+    raise SystemExit("ERROR: archive contains no supported NOTHING file types.")
 
-print(f"ZIP: {name}")
+print(f"ARCHIVE: {name}")
 print(f"SUPPORTED FILES FOUND: {len(files)}")
 print("NOTICE: engine output is not proof of in-game compatibility.")
 
