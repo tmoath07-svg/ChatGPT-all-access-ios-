@@ -36,6 +36,10 @@ def load_neogen(home: Path):
     return module
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     source_archive = Path(os.environ["SOURCE_RAR"]).resolve()
     neogen_home = Path(os.environ["NEOGEN_HOME"]).resolve()
     require(source_archive.is_file(), f"Source archive missing: {source_archive}")
