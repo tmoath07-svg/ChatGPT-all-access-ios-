@@ -304,7 +304,7 @@ struct ContentView: View {
             Task {
                 do {
                     let importedURL = try await Task.detached(priority: .userInitiated) {
-                        try Self.copyPickedItemIntoAppStorage(pickedURL)
+                        try await Self.copyPickedItemIntoAppStorage(pickedURL)
                     }.value
                     sourceURL = importedURL
                     selectedFileName = pickedURL.lastPathComponent
