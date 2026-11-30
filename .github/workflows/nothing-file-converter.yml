@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag containing exactly one ZIP asset"
+        description: "Release tag containing exactly one ZIP or RAR asset"
         required: true
         type: string
 
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   convert:
-    name: Download vehicle ZIP and convert supported files
+    name: Download vehicle archive and convert supported files
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -25,19 +25,24 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Find and download the ZIP asset from Release
+      - name: Install RAR extractor
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unar
+
+      - name: Find and download archive from Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           test -n "$RELEASE_TAG"
-          ASSET_COUNT=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.name | endswith(".zip") or endswith(".ZIP"))] | length')
+          ASSET_COUNT=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select((.name | ascii_downcase | endswith(".zip")) or (.name | ascii_downcase | endswith(".rar")))] | length')
           if [ "$ASSET_COUNT" != "1" ]; then
-            echo "Expected exactly one ZIP asset in this Release, found: $ASSET_COUNT"
-            echo "Keep one vehicle ZIP in the selected Release."
+            echo "Expected exactly one ZIP or RAR asset in this Release, found: $ASSET_COUNT"
+            echo "Keep one vehicle archive (ZIP or RAR) in the selected Release."
             exit 1
           fi
-          ASSET_NAME=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | endswith(".zip") or endswith(".ZIP")) | .name')
+          ASSET_NAME=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select((.name | ascii_downcase | endswith(".zip")) or (.name | ascii_downcase | endswith(".rar"))) | .name')
           echo "Selected Release asset: $ASSET_NAME"
           mkdir -p NOTHINGconverter/input
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir NOTHINGconverter/input
