@@ -25,10 +25,10 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install RAR extractor
+      - name: Install RAR extractors
         run: |
           sudo apt-get update
-          sudo apt-get install -y unar
+          sudo apt-get install -y 7zip unar
 
       - name: Find and download archive from Release
         env:
