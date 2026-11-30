@@ -47,6 +47,8 @@ def main() -> None:
     if source_archive.resolve() != archive_copy.resolve():
         shutil.copy2(source_archive, archive_copy)
     env = os.environ.copy()
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
     env["NOTHING_INPUT"] = archive_copy.name
     result = subprocess.run(
         [sys.executable, str(ENGINE_DIR / "run_github_conversion.py")],
