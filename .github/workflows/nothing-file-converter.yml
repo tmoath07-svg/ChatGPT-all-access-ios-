@@ -1,0 +1,52 @@
+name: NOTHING File Converter
+
+on:
+  workflow_dispatch:
+    inputs:
+      filename:
+        description: "Exact file name uploaded to NOTHINGconverter/input (example: car.yft)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  convert:
+    name: Convert one uploaded file
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check input size and run converter
+        env:
+          NOTHING_INPUT: ${{ inputs.filename }}
+        run: |
+          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['NOTHING_INPUT']; assert p.is_file(), f'Input not found: {p}'; assert p.stat().st_size <= 25000000, 'File exceeds 25 MB GitHub web-upload limit used by this workflow'; print(f'Input size: {p.stat().st_size} bytes')"
+          python NOTHINGconverter/run_github_conversion.py
+
+      - name: Upload converted output
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nothing-converted-output
+          path: NOTHINGconverter/output/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload conversion log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nothing-conversion-diagnostics
+          path: |
+            NOTHINGconverter/output/
+          if-no-files-found: ignore
+          retention-days: 7
