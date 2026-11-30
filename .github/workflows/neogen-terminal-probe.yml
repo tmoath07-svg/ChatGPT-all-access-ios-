@@ -23,6 +23,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Download original vehicle archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'Moath61' }}
+        run: |
+          choco install 7zip -y --no-progress
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\Original" | Out-Null
+          gh release download "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --pattern "*.rar" --dir "$env:RUNNER_TEMP\Original"
+          $rar = Get-ChildItem "$env:RUNNER_TEMP\Original" -Filter *.rar | Select-Object -First 1
+          if (-not $rar) { throw "No RAR archive found in release $env:RELEASE_TAG" }
+          & 7z x -y "-o$env:RUNNER_TEMP\Original\Extracted" $rar.FullName
+          Get-ChildItem "$env:RUNNER_TEMP\Original\Extracted" -Recurse -File | ForEach-Object { $_.FullName.Substring((Resolve-Path "$env:RUNNER_TEMP\Original\Extracted").Path.Length + 1) + "`t" + $_.Length } | Set-Content "$env:GITHUB_WORKSPACE\original-inventory.txt"
+
       - name: Download NeoGen terminal build
         shell: pwsh
         run: |
@@ -61,5 +75,6 @@ jobs:
           path: |
             neogen-inventory.txt
             neogen-probe.txt
+            original-inventory.txt
           if-no-files-found: warn
           retention-days: 7
