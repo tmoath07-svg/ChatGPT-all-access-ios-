@@ -40,8 +40,8 @@ jobs:
       - name: Download source vehicle archive
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ inputs.release_tag || 'Moath61' }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'Moath61' }}
         run: |
           New-Item -ItemType Directory -Force "NOTHINGconverter/input" | Out-Null
           gh release download "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --pattern "*.rar" --dir "NOTHINGconverter/input"
