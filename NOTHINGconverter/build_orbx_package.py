@@ -44,7 +44,8 @@ def main() -> None:
     # Reuse the tested converter pipeline, preserving all original metadata separately.
     INPUT_DIR.mkdir(parents=True, exist_ok=True)
     archive_copy = INPUT_DIR / source_archive.name
-    shutil.copy2(source_archive, archive_copy)
+    if source_archive.resolve() != archive_copy.resolve():
+        shutil.copy2(source_archive, archive_copy)
     env = os.environ.copy()
     env["NOTHING_INPUT"] = archive_copy.name
     result = subprocess.run(
