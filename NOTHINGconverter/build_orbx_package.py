@@ -144,8 +144,8 @@ def main() -> None:
     audio_entries = []
     audio_enable = []
     audio_types = {
-        f"{AUDIO_NAME}_game.dat": "AUDIO_GAMEDATA",
-        f"{AUDIO_NAME}_sounds.dat": "AUDIO_SOUNDDATA",
+        f"audio/config/{AUDIO_NAME}_game.dat": "AUDIO_GAMEDATA",
+        f"audio/config/{AUDIO_NAME}_sounds.dat": "AUDIO_SOUNDDATA",
         f"audio/sfx/{AUDIO_PACK}": "AUDIO_WAVEPACK",
     }
     for relpath, filetype in audio_types.items():
@@ -157,7 +157,7 @@ def main() -> None:
         )
         audio_enable.append("        <Item>" + full + "</Item>")
     content = content.replace("  </dataFiles>", "\n".join(audio_entries) + "\n  </dataFiles>")
-    content = content.replace("    \t  </filesToEnable>", "\n".join(audio_enable) + "\n    \t  </filesToEnable>")
+    content = content.replace("</filesToEnable>", "\n".join(audio_enable) + "\n</filesToEnable>")
     (package_root / "content.xml").write_text(content, encoding="utf-8")
     (package_root / "setup2.xml").write_text(
         neogen._build_vehicle_setup2_xml(VEHICLE, timestamp), encoding="utf-8"
