@@ -257,7 +257,7 @@ struct FeatureHubView: View {
 
     @ViewBuilder private func destination(for item: FeatureCatalogItem) -> some View {
         switch item.route {
-        case "ytd": YTDTextureLabView()
+        case "ytd": FeatureInfoView(item: item)
         case "cloud": CloudConversionView()
         case "chiaki": ChiakiRemotePlayView()
         case "hash": FileHashInspectorView()
@@ -432,55 +432,77 @@ struct CreatorPageView: View {
     private let contributorHandle = "q.wq9@tik"
     private let tiktokURL = URL(string: "https://www.tiktok.com/@Moa_sa7")!
 
+    private var founderRole: String {
+        appLanguage == "ar" ? "المطوّر وصاحب المشروع" : "Founder & Developer"
+    }
+
+    private var contributorRole: String {
+        appLanguage == "ar" ? "مساهم في المشروع" : "Project Contributor"
+    }
+
+    private var teamSection: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            Text(appLanguage == "ar" ? "فريق التطوير" : "Development team")
+                .font(.title2.bold()).foregroundStyle(.white)
+            HStack(alignment: .top, spacing: 12) {
+                creatorCard(handle: creatorHandle, role: founderRole, icon: "crown.fill", primary: true)
+                creatorCard(handle: contributorHandle, role: contributorRole, icon: "person.fill", primary: false)
+            }
+        }
+        .padding(16)
+        .background(.white.opacity(0.055))
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+
+    private var socialCard: some View {
+        Link(destination: tiktokURL) {
+            HStack(spacing: 12) {
+                Image(systemName: "music.note").font(.title2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TikTok").font(.headline.bold())
+                    Text("@\(creatorHandle)").font(.caption).opacity(0.75)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.right").font(.headline)
+            }
+            .foregroundStyle(.white)
+            .padding(16)
+            .background(Color.purple.opacity(0.28))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+    }
+
+    private var creditsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(appLanguage == "ar" ? "حقوق التطبيق" : "App credits", systemImage: "c.circle.fill")
+                .font(.headline).foregroundStyle(.white)
+            Text("© 2026 \(creatorHandle). " + (appLanguage == "ar" ? "جميع الحقوق محفوظة." : "All rights reserved."))
+                .font(.subheadline).foregroundStyle(.white.opacity(0.72))
+            Text(appLanguage == "ar" ? "GTA Converter مشروع مستقل. العلامات التجارية وأسماء الألعاب المذكورة تعود لأصحابها." : "GTA Converter is an independent project. Mentioned trademarks and game names belong to their respective owners.")
+                .font(.caption).foregroundStyle(.white.opacity(0.48))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(.white.opacity(0.055))
+        .clipShape(RoundedRectangle(cornerRadius: 17))
+    }
+
     var body: some View {
         ZStack {
             extraBackground.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 18) {
-                    VStack(alignment: .leading, spacing: 13) {
-                        Text(appLanguage == "ar" ? "فريق التطوير" : "Development team")
-                            .font(.title2.bold()).foregroundStyle(.white)
-                        HStack(alignment: .top, spacing: 12) {
-                            creatorCard(handle: creatorHandle, role: appLanguage == "ar" ? "المطوّر وصاحب المشروع" : "Founder & Developer", icon: "crown.fill", primary: true)
-                            creatorCard(handle: contributorHandle, role: appLanguage == "ar" ? "مساهم في المشروع" : "Project Contributor", icon: "person.fill", primary: false)
-                        }
-                    }
-                    .padding(16).background(.white.opacity(0.055))
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-
-                    Link(destination: tiktokURL) {
-                        HStack(spacing: 12) {
-                            Image(systemName: "music.note").font(.title2)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("TikTok").font(.headline.bold())
-                                Text("@\\(creatorHandle)").font(.caption).opacity(0.75)
-                            }
-                            Spacer()
-                            Image(systemName: "arrow.up.right").font(.headline)
-                        }
-                        .foregroundStyle(.white).padding(16)
-                        .background(Color.purple.opacity(0.28))
-                        .clipShape(RoundedRectangle(cornerRadius: 16))
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label(appLanguage == "ar" ? "حقوق التطبيق" : "App credits", systemImage: "c.circle.fill")
-                            .font(.headline).foregroundStyle(.white)
-                        Text("© 2026 \\(creatorHandle). " + (appLanguage == "ar" ? "جميع الحقوق محفوظة." : "All rights reserved."))
-                            .font(.subheadline).foregroundStyle(.white.opacity(0.72))
-                        Text(appLanguage == "ar" ? "GTA Converter مشروع مستقل. العلامات التجارية وأسماء الألعاب المذكورة تعود لأصحابها." : "GTA Converter is an independent project. Mentioned trademarks and game names belong to their respective owners.")
-                            .font(.caption).foregroundStyle(.white.opacity(0.48))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(16).background(.white.opacity(0.055))
-                    .clipShape(RoundedRectangle(cornerRadius: 17))
-                }.padding(16)
+                    teamSection
+                    socialCard
+                    creditsSection
+                }
+                .padding(16)
             }
         }
         .navigationTitle(appLanguage == "ar" ? "المبدع" : "Creators")
         .navigationBarTitleDisplayMode(.inline)
-        .environment(\\.layoutDirection, appLanguage == "ar" ? .rightToLeft : .leftToRight)
-        .environment(\\.locale, Locale(identifier: appLanguage))
+        .environment(\.layoutDirection, appLanguage == "ar" ? .rightToLeft : .leftToRight)
+        .environment(\.locale, Locale(identifier: appLanguage))
     }
 
     private func creatorCard(handle: String, role: String, icon: String, primary: Bool) -> some View {
@@ -497,8 +519,10 @@ struct CreatorPageView: View {
             Text(role).font(.caption2.weight(.medium)).foregroundStyle(.white.opacity(0.7))
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, minHeight: 132).padding(10)
-        .background(.white.opacity(0.055)).clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 132)
+        .padding(10)
+        .background(.white.opacity(0.055))
+        .clipShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 17).stroke(primary ? .purple.opacity(0.35) : .cyan.opacity(0.25)))
     }
 }
