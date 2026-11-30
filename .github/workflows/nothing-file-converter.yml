@@ -4,11 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag containing the uploaded file (example: v1.0)"
-        required: true
-        type: string
-      asset_name:
-        description: "Exact release asset filename, including extension (example: car.yft)"
+        description: "Release tag containing exactly one ZIP asset"
         required: true
         type: string
 
@@ -17,9 +13,9 @@ permissions:
 
 jobs:
   convert:
-    name: Download release asset and convert
+    name: Download vehicle ZIP and convert supported files
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,35 +25,32 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Download selected Release asset
+      - name: Find and download the ZIP asset from Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          ASSET_NAME: ${{ inputs.asset_name }}
         run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          for key in ("RELEASE_TAG", "ASSET_NAME"):
-              value = os.environ[key].strip()
-              if not value or Path(value).name != value or "/" in value or "\\" in value:
-                  raise SystemExit(f"Invalid {key}: provide a tag/name only, without a path.")
-          PY
+          test -n "$RELEASE_TAG"
+          ASSET_COUNT=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.name | endswith(".zip") or endswith(".ZIP"))] | length')
+          if [ "$ASSET_COUNT" != "1" ]; then
+            echo "Expected exactly one ZIP asset in this Release, found: $ASSET_COUNT"
+            echo "Keep one vehicle ZIP in the selected Release."
+            exit 1
+          fi
+          ASSET_NAME=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | select(.name | endswith(".zip") or endswith(".ZIP")) | .name')
+          echo "Selected Release asset: $ASSET_NAME"
           mkdir -p NOTHINGconverter/input
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir NOTHINGconverter/input
-          test -f "NOTHINGconverter/input/$ASSET_NAME"
-          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['ASSET_NAME']; print(f'Input size: {p.stat().st_size} bytes')"
+          echo "NOTHING_INPUT=$ASSET_NAME" >> "$GITHUB_ENV"
 
-      - name: Run NOTHING conversion
-        env:
-          NOTHING_INPUT: ${{ inputs.asset_name }}
+      - name: Run batch conversion
         run: python NOTHINGconverter/run_github_conversion.py
 
-      - name: Upload converted output
-        if: success()
+      - name: Upload converted files
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: nothing-converted-output
           path: NOTHINGconverter/output/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
