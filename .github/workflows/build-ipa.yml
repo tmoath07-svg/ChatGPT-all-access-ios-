@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -91,7 +91,15 @@ jobs:
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: GTA-Converter-IPA-Unsigned
+          name: Moath61-IPA-Unsigned
           path: GTA-Converter-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Attach IPA to Moath61 release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp GTA-Converter-unsigned.ipa Moath61.ipa
+          gh release upload Moath61 Moath61.ipa --clobber
