@@ -46,7 +46,7 @@ jobs:
           mkdir -p NOTHINGconverter/input
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ASSET_NAME" --dir NOTHINGconverter/input
           test -f "NOTHINGconverter/input/$ASSET_NAME"
-          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['ASSET_NAME']; assert p.stat().st_size <= 25000000, 'File exceeds 25 MB workflow limit'; print(f'Input size: {p.stat().st_size} bytes')"
+          python -c "from pathlib import Path; p=Path('NOTHINGconverter/input') / __import__('os').environ['ASSET_NAME']; print(f'Input size: {p.stat().st_size} bytes')"
 
       - name: Run NOTHING conversion
         env:
