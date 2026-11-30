@@ -1,0 +1,65 @@
+name: NeoGen Terminal Probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Vehicle archive release tag"
+        required: true
+        default: "Moath61"
+        type: string
+  push:
+    paths:
+      - ".github/workflows/neogen-terminal-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download NeoGen terminal build
+        shell: pwsh
+        run: |
+          $url = "https://github.com/VansOnV/NeoGen/releases/download/Terminal/NeoGen.EARY.ACCESS.zip"
+          Invoke-WebRequest -Uri $url -OutFile "$env:RUNNER_TEMP\NeoGen-Terminal.zip"
+          Expand-Archive "$env:RUNNER_TEMP\NeoGen-Terminal.zip" "$env:RUNNER_TEMP\NeoGen-Terminal" -Force
+          Get-ChildItem "$env:RUNNER_TEMP\NeoGen-Terminal" -Recurse | Select-Object FullName,Length | Format-Table -AutoSize | Out-String -Width 300 | Set-Content "$env:GITHUB_WORKSPACE\neogen-inventory.txt"
+
+      - name: Probe terminal entry points and help
+        shell: pwsh
+        run: |
+          $root = "$env:RUNNER_TEMP\NeoGen-Terminal"
+          $files = Get-ChildItem $root -Recurse -File
+          $report = @()
+          foreach ($f in $files) {
+            if ($f.Extension -in @(".py",".txt",".md",".ini",".json",".bat",".cmd")) {
+              $report += "===== $($f.FullName) ====="
+              $report += (Get-Content $f.FullName -Raw -ErrorAction SilentlyContinue)
+            }
+            if ($f.Extension -in @(".exe",".bat",".cmd")) {
+              foreach ($arg in @("--help","-h","/?")) {
+                try {
+                  $out = & $f.FullName $arg 2>&1 | Out-String
+                  $report += "RUN $($f.Name) $arg EXIT $LASTEXITCODE`n$out"
+                } catch { $report += "RUN $($f.Name) $arg ERROR $_" }
+              }
+            }
+          }
+          $report -join "`n" | Set-Content "$env:GITHUB_WORKSPACE\neogen-probe.txt"
+
+      - name: Upload probe results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neogen-terminal-probe
+          path: |
+            neogen-inventory.txt
+            neogen-probe.txt
+          if-no-files-found: warn
+          retention-days: 7
