@@ -1,0 +1,74 @@
+name: NOTHING PS4 Orbx Package Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag containing the vehicle RAR"
+        required: true
+        default: "Moath61"
+        type: string
+  push:
+    paths:
+      - "NOTHINGconverter/build_orbx_package.py"
+      - ".github/workflows/nothing-orbx-package.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Convert, build OTD and AES RPFs, validate Orbx package
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install 7-Zip
+        shell: pwsh
+        run: choco install 7zip -y --no-progress
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install NeoGen Python dependencies
+        run: python -m pip install --upgrade pip Pillow pycryptodome
+
+      - name: Download source vehicle archive
+        shell: pwsh
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ inputs.release_tag || 'Moath61' }}
+        run: |
+          New-Item -ItemType Directory -Force "NOTHINGconverter/input" | Out-Null
+          gh release download "$env:RELEASE_TAG" --repo "$env:GITHUB_REPOSITORY" --pattern "*.rar" --dir "NOTHINGconverter/input"
+          $archives = @(Get-ChildItem "NOTHINGconverter/input" -Filter *.rar)
+          if ($archives.Count -ne 1) { throw "Expected exactly one RAR in release $env:RELEASE_TAG, found $($archives.Count)." }
+          "SOURCE_RAR=$($archives[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Download and prepare NeoGen Terminal
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\NeoGen-Terminal.zip"
+          $dest = "$env:RUNNER_TEMP\NeoGen-Terminal"
+          Invoke-WebRequest -Uri "https://github.com/VansOnV/NeoGen/releases/download/Terminal/NeoGen.EARY.ACCESS.zip" -OutFile $zip
+          Expand-Archive $zip $dest -Force
+          $neo = Get-ChildItem $dest -Recurse -Filter NeoGen.py | Select-Object -First 1
+          if (-not $neo) { throw "NeoGen.py was not found in the Terminal release." }
+          "NEOGEN_HOME=$($neo.Directory.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Build PS4 Orbx package
+        shell: pwsh
+        run: python NOTHINGconverter/build_orbx_package.py
+
+      - name: Upload Orbx package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devesx-ls16-PS4-Orbx-package
+          path: NOTHINGconverter/orbx-package/
+          if-no-files-found: warn
+          retention-days: 7
